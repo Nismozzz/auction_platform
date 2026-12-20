@@ -1,0 +1,9 @@
+/Users/n1sm0/项目/秋招/auction-platform/src/main/java/cn/campus/auction/AuctionApplication.java
+/Users/n1sm0/项目/秋招/auction-platform/src/main/java/cn/campus/auction/AuctionController.java
+/Users/n1sm0/项目/秋招/auction-platform/src/main/java/cn/campus/auction/AuctionDetailCache.java
+/Users/n1sm0/项目/秋招/auction-platform/src/main/java/cn/campus/auction/AuctionExpiryWorker.java
+/Users/n1sm0/项目/秋招/auction-platform/src/main/java/cn/campus/auction/AuctionService.java
+/Users/n1sm0/项目/秋招/auction-platform/src/main/java/cn/campus/auction/BidRequestController.java
+/Users/n1sm0/项目/秋招/auction-platform/src/main/java/cn/campus/auction/ReconciliationWorker.java
+/Users/n1sm0/项目/秋招/auction-platform/src/main/java/cn/campus/auction/TradeController.java
+/Users/n1sm0/项目/秋招/auction-platform/src/main/java/cn/campus/auction/TradeService.java

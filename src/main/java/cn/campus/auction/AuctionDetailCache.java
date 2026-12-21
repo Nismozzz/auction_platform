@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
 import io.micrometer.core.instrument.MeterRegistry;
 
 import java.time.Duration;
@@ -28,14 +29,18 @@ public class AuctionDetailCache {
     private final StringRedisTemplate redis;
     private final ObjectMapper mapper;
     private final MeterRegistry metrics;
+    private final boolean enabled;
 
-    public AuctionDetailCache(StringRedisTemplate redis, ObjectMapper mapper, MeterRegistry metrics) {
+    public AuctionDetailCache(StringRedisTemplate redis, ObjectMapper mapper, MeterRegistry metrics,
+                              @Value("${auction.cache.enabled:true}") boolean enabled) {
         this.redis = redis;
         this.mapper = mapper;
         this.metrics = metrics;
+        this.enabled = enabled;
     }
 
     public AuctionService.AuctionView get(long auctionId) {
+        if (!enabled) return null;
         try {
             String value = redis.opsForValue().get(key(auctionId));
             metrics.counter(value == null ? "auction.cache.miss" : "auction.cache.hit").increment();
@@ -48,6 +53,7 @@ public class AuctionDetailCache {
     }
 
     public void put(AuctionService.AuctionView auction) {
+        if (!enabled) return;
         try {
             String value = mapper.writeValueAsString(auction);
             redis.execute(VERSIONED_WRITE, List.of(key(auction.auctionId()), versionKey(auction.auctionId())), auction.version(), value, TTL.toSeconds());
@@ -58,6 +64,7 @@ public class AuctionDetailCache {
     }
 
     public void evict(long auctionId) {
+        if (!enabled) return;
         try {
             redis.delete(key(auctionId));
         } catch (Exception exception) {

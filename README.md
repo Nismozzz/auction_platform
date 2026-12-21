@@ -60,6 +60,12 @@ curl -X POST http://localhost:8080/api/auctions/1/bids \
 
 请求结果查询：`GET /api/bid-requests/{requestId}`，同样需要 `X-User-Id`。
 
+## 压测
+
+使用 `bash bench/suite.sh all 32 3 100 2` 在隔离 Docker 环境中运行 S1–S6。正式基准、单场景参数及报告口径见 [压测套件说明](bench/README.md)。
+
+启动 Docker 服务后，在项目根目录用 JDK 21 运行 `bash bench/run.sh 32 3`。两个参数分别是最高并发数、每档持续秒数。场景、指标口径和数据保留方式见 [压测说明](bench/README.md)。
+
 ## 当前边界
 
 P2 的 Outbox 持久化和数据库到期扫描已实现，独立 RocketMQ 定时消息投递/消费适配器尚未接入，因此到期裁决目前依赖数据库扫描。P3 使用模拟余额，没有真实支付能力。身份和校区资格仍由演示请求头提供，不能代表校园认证或生产权限控制。

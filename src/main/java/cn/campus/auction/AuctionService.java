@@ -53,6 +53,7 @@ public class AuctionService {
     public AuctionView detail(long auctionId) {
         AuctionView cached = cache.get(auctionId);
         if (cached != null) return cached;
+        metrics.counter("auction.detail.db.query").increment();
         AuctionView result = jdbc.query("SELECT * FROM auction WHERE auction_id=?", rs -> rs.next() ? auction(rs) : null, auctionId);
         if (result == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "auction not found");
         cache.put(result);

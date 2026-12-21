@@ -27,6 +27,7 @@ auction:
   worker:
     scan-interval-ms: ${AUCTION_SCAN_INTERVAL_MS:1000}
   cache:
+    enabled: ${AUCTION_CACHE_ENABLED:true}
     verify-interval-ms: ${AUCTION_CACHE_VERIFY_INTERVAL_MS:30000}
   trade:
     payment-window-minutes: ${AUCTION_PAYMENT_WINDOW_MINUTES:15}

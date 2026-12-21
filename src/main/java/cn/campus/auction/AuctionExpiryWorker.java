@@ -19,16 +19,19 @@ public class AuctionExpiryWorker {
     private final TradeService trades;
     private final AuctionService auctions;
     private final MeterRegistry metrics;
+    private final boolean cacheEnabled;
 
     public AuctionExpiryWorker(JdbcTemplate jdbc, TransactionTemplate transactions,
                                @Value("${auction.trade.payment-window-minutes:15}") long paymentWindowMinutes,
-                               TradeService trades, AuctionService auctions, MeterRegistry metrics) {
+                               TradeService trades, AuctionService auctions, MeterRegistry metrics,
+                               @Value("${auction.cache.enabled:true}") boolean cacheEnabled) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.paymentWindowMinutes = paymentWindowMinutes;
         this.trades = trades;
         this.auctions = auctions;
         this.metrics = metrics;
+        this.cacheEnabled = cacheEnabled;
     }
 
     @Scheduled(fixedDelayString = "${auction.worker.scan-interval-ms:1000}")
@@ -49,6 +52,7 @@ public class AuctionExpiryWorker {
 
     @Scheduled(fixedDelayString = "${auction.cache.verify-interval-ms:30000}")
     public void repairCacheSample() {
+        if (!cacheEnabled) return;
         List<Long> ids = jdbc.query("SELECT auction_id FROM auction WHERE MOD(auction_id,97)=0 ORDER BY auction_id DESC LIMIT 100",
                 (rs, row) -> rs.getLong(1));
         ids.stream().filter(auctions::reconcileCache).forEach(ignored -> metrics.counter("auction.cache.repaired").increment());

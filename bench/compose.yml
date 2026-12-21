@@ -1,0 +1,36 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: campus_auction
+      MYSQL_USER: auction
+      MYSQL_PASSWORD: auction_bench
+      MYSQL_ROOT_PASSWORD: auction_bench_root
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u $$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1'"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7.2-alpine
+  backend:
+    build: ..
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/campus_auction?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      DB_USER: auction
+      DB_PASSWORD: auction_bench
+      REDIS_HOST: redis
+      AUCTION_CACHE_ENABLED: ${BENCH_CACHE_ENABLED:-true}
+      SPRING_DATA_REDIS_TIMEOUT: 1s
+      SPRING_DATA_REDIS_CONNECT_TIMEOUT: 1s
+    ports:
+      - "127.0.0.1:18080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+volumes:
+  mysql:

@@ -198,9 +198,10 @@ public final class AuctionBench {
                 double hits = after[0] - before[0];
                 double lookups = hits + after[1] - before[1];
                 System.out.printf(java.util.Locale.ROOT,
-                        "METRIC Redis 命中=%.0f，查找=%.0f，命中率=%s，详情路径 DB 查询=%.0f，每千次详情成功触发查询=%.1f，实际出价成功/秒=%.1f%n",
+                        "METRIC Redis 命中=%.0f，查找=%.0f，命中率=%s，缓存失败=%.0f，详情路径 DB 查询=%.0f，每千次详情成功触发查询=%.1f，实际出价成功/秒=%.1f%n",
                         hits, lookups, lookups == 0 ? "N/A" : "%.2f%%".formatted(100 * hits / lookups),
-                        after[2] - before[2], reads.sum() == 0 ? 0 : 1000 * (after[2] - before[2]) / reads.sum(),
+                        after[3] - before[3], after[2] - before[2],
+                        reads.sum() == 0 ? 0 : 1000 * (after[2] - before[2]) / reads.sum(),
                         writes.sum() / (stage.nanos() / 1e9));
                 require(detailFailures.sum() == 0 && stage.count(200) > 0
                                 && stage.count(200) + (mixed ? stage.count(409) : 0) == stage.samples().size(),
@@ -251,7 +252,8 @@ public final class AuctionBench {
         Reply reply = send("/actuator/prometheus", BUYER, null, null);
         require(reply.code == 200, "metrics unavailable");
         return new double[] {counter(reply.body, "auction_cache_hit_total"),
-                counter(reply.body, "auction_cache_miss_total"), counter(reply.body, "auction_detail_db_query_total")};
+                counter(reply.body, "auction_cache_miss_total"), counter(reply.body, "auction_detail_db_query_total"),
+                counter(reply.body, "auction_cache_failure_total")};
     }
 
     private static double counter(String metrics, String name) {

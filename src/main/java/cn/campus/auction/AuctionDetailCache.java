@@ -56,7 +56,8 @@ public class AuctionDetailCache {
         if (!enabled) return;
         try {
             String value = mapper.writeValueAsString(auction);
-            redis.execute(VERSIONED_WRITE, List.of(key(auction.auctionId()), versionKey(auction.auctionId())), auction.version(), value, TTL.toSeconds());
+            redis.execute(VERSIONED_WRITE, List.of(key(auction.auctionId()), versionKey(auction.auctionId())),
+                    Long.toString(auction.version()), value, Long.toString(TTL.toSeconds()));
         } catch (Exception exception) {
             metrics.counter("auction.cache.failure", "operation", "write").increment();
             log.warn("auction detail cache write failed auctionId={}", auction.auctionId(), exception);

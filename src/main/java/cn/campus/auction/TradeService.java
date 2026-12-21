@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.Timestamp;
 import java.util.List;
 
 @Service
@@ -28,12 +29,14 @@ public class TradeService {
                 requireBuyer(trade, userId);
                 if (trade.status().equals("PAID_AWAITING_HANDOFF") || trade.status().equals("COMPLETED")) return trade;
                 if (!trade.status().equals("AWAITING_PAYMENT")) conflict("trade is not awaiting payment");
+                int changed = jdbc.update("UPDATE trade_order SET status='PAID_AWAITING_HANDOFF',version=version+1,updated_at=CURRENT_TIMESTAMP(3) WHERE trade_id=? AND status='AWAITING_PAYMENT' AND payment_deadline>CURRENT_TIMESTAMP(3)", tradeId);
+                if (changed != 1) conflict("trade payment deadline expired or status changed");
+                Timestamp paidAt = jdbc.queryForObject("SELECT updated_at FROM trade_order WHERE trade_id=?", Timestamp.class, tradeId);
                 int updated = jdbc.update("UPDATE wallet_account SET available_cents=available_cents-?,frozen_cents=frozen_cents+?,version=version+1 WHERE user_id=? AND available_cents>=?",
                         trade.amountCents(), trade.amountCents(), userId, trade.amountCents());
                 if (updated != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "insufficient available balance");
-                jdbc.update("INSERT INTO wallet_ledger(biz_no,line_no,user_id,available_delta_cents,frozen_delta_cents,entry_type,trade_id) VALUES(?,1,?,?,?,'PAY_FREEZE',?)",
-                        "TRADE:" + tradeId + ":PAY", userId, -trade.amountCents(), trade.amountCents(), tradeId);
-                jdbc.update("UPDATE trade_order SET status='PAID_AWAITING_HANDOFF',version=version+1,updated_at=CURRENT_TIMESTAMP(3) WHERE trade_id=? AND status='AWAITING_PAYMENT'", tradeId);
+                jdbc.update("INSERT INTO wallet_ledger(biz_no,line_no,user_id,available_delta_cents,frozen_delta_cents,entry_type,trade_id,created_at) VALUES(?,1,?,?,?,'PAY_FREEZE',?,?)",
+                        "TRADE:" + tradeId + ":PAY", userId, -trade.amountCents(), trade.amountCents(), tradeId, paidAt);
                 jdbc.update("INSERT INTO outbox_event(aggregate_id,event_type,payload,available_at,status) VALUES(?,'PAYMENT_COMPLETED',?,CURRENT_TIMESTAMP(3),'PENDING')",
                         trade.auctionId(), "{\"tradeId\":" + tradeId + "}");
                 return lockedTrade(tradeId);

@@ -25,7 +25,7 @@ public final class AuctionBench {
             .version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build();
     private final String base;
     private final String run;
-    private final List<BenchReport.Stage> stages = new ArrayList<>();
+    private final List<String> stages = new ArrayList<>();
 
     private AuctionBench(String base, String run) {
         URI uri = URI.create(base);
@@ -45,7 +45,8 @@ public final class AuctionBench {
         try {
             int peak = Integer.parseInt(args[2]);
             int seconds = Integer.parseInt(args[3]);
-            require(peak >= 2 && peak <= 1000 && seconds >= 1 && seconds <= 120, "invalid benchmark settings");
+            int maxPeak = args.length > 6 && args[6].equals("s1-spike") ? 2000 : 1000;
+            require(peak >= 2 && peak <= maxPeak && seconds >= 1 && seconds <= 120, "invalid benchmark settings");
             if (args.length == 6) bench.execute(peak, seconds);
             else bench.scenario(args[6], peak, seconds, Integer.parseInt(args[7]), Integer.parseInt(args[8]));
         } catch (Exception | AssertionError failure) {
@@ -124,7 +125,8 @@ public final class AuctionBench {
                         "same request must replay one result");
                 require(bid(replay, BUYER, key, 1200, 0).code == 409, "different payload must conflict");
             }
-            case "s2" -> {
+            case "s1-spike" -> spike(peak, size, end);
+            case "s2", "s2-capacity" -> {
                 var ids = seedGroup("list", size, end);
                 long campus = listCampus();
                 String path = AUCTIONS + "?campusId=" + campus + "&status=SCHEDULED";
@@ -132,6 +134,10 @@ public final class AuctionBench {
                 require(first.code == 200 && occurrences(first.body, "auctionId") == ids.size(), "incorrect list size");
                 int[] levels = java.util.stream.IntStream.of(Math.max(1, peak / 16), Math.max(1, peak / 8),
                         Math.max(1, peak / 4), Math.max(1, peak / 2), peak).distinct().toArray();
+                if (mode.equals("s2-capacity")) {
+                    capacity(path, size, peak, seconds, warmupSeconds);
+                    return;
+                }
                 for (int concurrency : levels) {
                     IntFunction<Reply> query = i -> send(path, BUYER, null, null);
                     warmup(concurrency, warmupSeconds, query);
@@ -242,6 +248,95 @@ public final class AuctionBench {
             }
             default -> throw new IllegalArgumentException("unknown scenario " + mode);
         }
+    }
+
+    private static int[] tiers(int peak, int... presets) {
+        return java.util.stream.IntStream.concat(
+                java.util.Arrays.stream(presets).filter(level -> level < peak),
+                java.util.stream.IntStream.of(peak)).toArray();
+    }
+
+    private void spike(int peak, int rounds, Instant end) throws Exception {
+        boolean allPassed = true;
+        for (int concurrency : tiers(peak, 128, 500, 1000)) {
+            for (int round = 1; round <= rounds; round++) {
+                long auction = seed("spike-" + concurrency + "-" + round, end);
+                UUID[] keys = new UUID[concurrency];
+                for (int i = 0; i < concurrency; i++) keys[i] = UUID.randomUUID();
+                // Establish reusable connections before the release barrier.
+                allOk(parallel("S1 预热 " + concurrency + " / " + round, Math.min(32, concurrency), 0,
+                        i -> send(AUCTIONS + "/" + auction, BUYER + i, null, null)));
+                long[] before = bidTraffic();
+                Instant started = Instant.now();
+                var stage = burst("S1 尖峰 " + concurrency + " / " + round, concurrency,
+                        i -> bid(auction, BUYER + i, keys[i], 1100, 0));
+                // Samples are merged in worker index order. Save ambiguous results for SQL lookup.
+                for (int i = 0; i < concurrency; i++) {
+                    int code = stage.samples().get(i).code();
+                    if (code == 0 || code >= 500) {
+                        System.out.printf("UNKNOWN %d %d %s %d%n", auction, BUYER + i, keys[i], code);
+                    }
+                }
+                long[] after = bidTraffic();
+                long received = after[0] - before[0];
+                long completed = after[1] - before[1];
+                boolean passed = stage.count(200) == 1 && stage.count(409) == concurrency - 1
+                        && received == concurrency && completed == concurrency;
+                allPassed &= passed;
+                System.out.printf("SPIKE | %d | %d | %d | %d | %d | %s | %s | %s |%n",
+                        concurrency, round, concurrency, received, completed, started, Instant.now(), passed ? "通过" : "失败");
+            }
+        }
+        require(allPassed, "spike HTTP acceptance failed; see spike summaries and SQL audit");
+    }
+
+    private long[] bidTraffic() {
+        Reply reply = send("/actuator/prometheus", BUYER, null, null);
+        require(reply.code == 200, "server metrics unavailable");
+        long completed = reply.body.lines().filter(line -> line.startsWith("http_server_requests_seconds_count{"))
+                .filter(line -> line.contains("method=\"POST\"") && line.contains("uri=\"/api/auctions/{auctionId}/bids\""))
+                .mapToLong(line -> (long) Double.parseDouble(line.strip().split("\\s+")[1])).sum();
+        return new long[] {(long) counter(reply.body, "auction_bid_received_total"), completed};
+    }
+
+    private void capacity(String path, int size, int peak, int seconds, int warmupSeconds) throws Exception {
+        double maxP99 = Double.parseDouble(argsEnv("BENCH_S2_P99_MS"));
+        double maxErrors = Double.parseDouble(argsEnv("BENCH_S2_ERROR_PCT"));
+        require(Double.isFinite(maxP99) && maxP99 > 0 && Double.isFinite(maxErrors)
+                && maxErrors >= 0 && maxErrors <= 100, "invalid capacity SLO");
+        int[] levels = tiers(peak, 50, 100, 200, 400);
+        boolean[] passed = new boolean[levels.length];
+        java.util.Arrays.fill(passed, true);
+        IntFunction<Reply> query = i -> send(path, BUYER, null, null);
+        for (int round = 1; round <= 3; round++) {
+            for (int i = 0; i < levels.length; i++) {
+                int concurrency = levels[i];
+                assertList(path, size);
+                warmup(concurrency, warmupSeconds, query);
+                Instant started = Instant.now();
+                var stage = parallel("S2 列表 第 " + round + " 轮", concurrency, TimeUnit.SECONDS.toNanos(seconds), query);
+                Instant finished = Instant.now();
+                double errors = 100.0 * (stage.samples().size() - stage.count(200)) / stage.samples().size();
+                double p99 = stage.p99Millis();
+                boolean ok = stage.count(200) > 0 && errors <= maxErrors && p99 <= maxP99;
+                passed[i] &= ok;
+                System.out.printf(java.util.Locale.ROOT, "CAPACITY | %d | %d | %.3f%% | %.2f | %s | %s | %s |%n",
+                        round, concurrency, errors, p99, started, finished, ok ? "通过" : "超阈值");
+            }
+        }
+        assertList(path, size);
+        int highest = 0;
+        for (int i = 0; i < levels.length && passed[i]; i++) highest = levels[i];
+        System.out.printf(java.util.Locale.ROOT,
+                "SLO P99 ≤ %.2f ms，非 HTTP 200 ≤ %.3f%%，三轮连续通过的最高已测并发 %s。%n",
+                maxP99, maxErrors, highest == 0 ? "无" : Integer.toString(highest));
+        require(highest > 0, "no consecutive capacity tier met the SLO across three rounds");
+    }
+
+    private void assertList(String path, int size) {
+        Reply reply = send(path, BUYER, null, null);
+        require(reply.code == 200 && occurrences(reply.body, "auctionId") == size,
+                "list fixture count changed or HTTP failed: " + reply.code());
     }
 
     private static String argsEnv(String name) {
@@ -445,8 +540,9 @@ public final class AuctionBench {
                     java.util.Arrays.stream(starts).min().orElseThrow();
             var result = new BenchReport.Stage(name, workers, System.nanoTime() - timing[0], samples, skew);
             if (name != null) {
-                stages.add(result);
-                System.out.println(result.row());
+                String row = result.row();
+                stages.add(row);
+                System.out.println(row);
             }
             return result;
         }

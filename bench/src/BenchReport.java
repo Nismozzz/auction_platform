@@ -18,7 +18,7 @@ final class BenchReport {
         this.revision = revision;
     }
 
-    void write(Path path, List<Stage> stages) throws IOException {
+    void write(Path path, List<String> stages) throws IOException {
         var report = new StringBuilder("""
                 # 竞拍压测报告
 
@@ -34,7 +34,7 @@ final class BenchReport {
                 """.formatted(run, Instant.now(), base, revision, Runtime.version(), System.getProperty("os.name"),
                 System.getProperty("os.arch"), Runtime.getRuntime().availableProcessors(),
                 failure == null ? "通过" : "失败（" + failure + "）"));
-        for (Stage stage : stages) report.append(stage.row()).append('\n');
+        for (String stage : stages) report.append(stage).append('\n');
         report.append("\nS2 的操作是一次列表请求。写入阶梯和 S3 混合操作可包含多次 HTTP 请求。"
                 + "HTTP 409 是业务冲突，0 表示客户端连接、读取或超时异常。数字仅代表本轮环境。\n");
         Files.writeString(path, report);
@@ -43,6 +43,10 @@ final class BenchReport {
     record Stage(String name, int concurrency, long nanos, List<AuctionBench.Reply> samples, long startSkewNanos) {
         long count(int code) {
             return samples.stream().filter(reply -> reply.code() == code).count();
+        }
+
+        double p99Millis() {
+            return percentile(samples.stream().mapToLong(AuctionBench.Reply::nanos).sorted().toArray(), 0.99);
         }
 
         String row() {

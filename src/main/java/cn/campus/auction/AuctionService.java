@@ -77,6 +77,7 @@ public class AuctionService {
     }
 
     public BidResult bid(long auctionId, long userId, UUID requestId, AuctionController.BidRequest request) {
+        metrics.counter("auction.bid.received").increment();
         BidResult result;
         try {
             result = transactions.execute(status -> {

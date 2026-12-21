@@ -35,7 +35,10 @@ WHERE (SELECT COUNT(*) FROM bid_record b WHERE b.auction_id=a.auction_id)
    )
 UNION ALL
 SELECT 'hotspot_replay_count', COUNT(*) FROM bench_scope a
-WHERE (a.title LIKE '%:hotspot' AND (SELECT COUNT(*) FROM bid_record b WHERE b.auction_id=a.auction_id)<>5)
+WHERE (@scenario='s1-spike' AND (
+    a.version<>1 OR a.status<>'LIVE' OR a.current_price_cents<>a.starting_price_cents+a.min_increment_cents
+    OR (SELECT COUNT(*) FROM bid_record b WHERE b.auction_id=a.auction_id)<>1))
+   OR (a.title LIKE '%:hotspot' AND (SELECT COUNT(*) FROM bid_record b WHERE b.auction_id=a.auction_id)<>5)
    OR (a.title LIKE '%:replay' AND (SELECT COUNT(*) FROM bid_record b WHERE b.auction_id=a.auction_id)<>1)
 UNION ALL
 SELECT 'expiry_state_order_event', COUNT(*) FROM bench_scope a

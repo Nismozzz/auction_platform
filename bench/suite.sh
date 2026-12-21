@@ -2,13 +2,27 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scenario="${1:-all}"
-peak="${2:-32}"
-seconds="${3:-3}"
-size="${4:-100}"
-warmup="${5:-2}"
-case "$scenario" in all|s1|s2|s3|s4|s5|s6) ;; *) exit 2;; esac
+default_peak=32
+default_seconds=3
+default_size=100
+default_warmup=2
+max_peak=128
+min_size=2
+max_size=1000
+case "$scenario" in
+  s1-spike) default_peak=2000; default_seconds=1; default_size=3; default_warmup=0; max_peak=2000; min_size=1; max_size=10 ;;
+  s2-capacity) default_peak=800; default_seconds=60; default_size=500; default_warmup=15; max_peak=800 ;;
+  all|s1|s2|s3|s4|s5|s6) ;;
+  *) echo "Unknown scenario: $scenario" >&2; exit 2 ;;
+esac
+peak="${2:-$default_peak}"
+seconds="${3:-$default_seconds}"
+size="${4:-$default_size}"
+warmup="${5:-$default_warmup}"
 for n in "$peak" "$seconds" "$size" "$warmup"; do [[ "$n" =~ ^(0|[1-9][0-9]{0,3})$ ]] || exit 2; done
-((peak>=2 && peak<=128 && seconds>=1 && seconds<=120 && size>=2 && size<=1000 && warmup<=60)) || exit 2
+((peak>=2 && peak<=max_peak && seconds>=1 && seconds<=120 && size>=min_size && size<=max_size && warmup<=60)) || exit 2
+export BENCH_S2_P99_MS="${BENCH_S2_P99_MS:-100}"
+export BENCH_S2_ERROR_PCT="${BENCH_S2_ERROR_PCT:-1}"
 
 compose=(docker compose -p auction-bench -f bench/compose.yml)
 base=http://127.0.0.1:18080
@@ -23,7 +37,9 @@ lock=bench/.suite-lock
 mkdir "$lock" || { echo 'Another suite is running' >&2; exit 1; }
 classes="$(mktemp -d)"
 restore=0
+monitor_pid=
 cleanup() {
+  if [[ -n "$monitor_pid" ]]; then kill "$monitor_pid" 2>/dev/null || true; wait "$monitor_pid" 2>/dev/null || true; fi
   if [[ "$restore" == 1 ]]; then "${compose[@]}" start mysql redis backend >&2 || true; fi
   rm -rf "$classes"
   rmdir "$lock"
@@ -204,17 +220,80 @@ snapshot() {
   query "SHOW GLOBAL STATUS WHERE Variable_name IN ('Questions','Com_select','Threads_running')"
   http -f "$base/actuator/prometheus" | awk '/^(hikaricp_connections_(active|pending)|process_cpu_usage)[ {]/'
 }
+capacity_monitor() {
+  while true; do
+    printf '\nUTC %s\n' "$(date -u +%FT%TZ)"
+    snapshot
+    http -f "$base/actuator/prometheus" | awk '/^(jvm_gc_pause_seconds_(count|sum)|jvm_memory_used_bytes|process_cpu_time_ns_total)[ {]/'
+    sleep 5
+  done
+}
+append_formal() {
+  if [[ "$mode" == s2-capacity ]]; then
+    {
+      printf '\n## 列表容量验收\n\n| 轮次 | 并发 | 非 200 比例 | P99 ms | 开始 UTC | 结束 UTC | 判定 |\n|---:|---:|---:|---:|---|---|---|\n'
+      sed -n 's/^CAPACITY //p' "$classes/client.log"
+      printf '\n'
+      sed -n 's/^SLO //p' "$classes/client.log"
+      printf '\n- 采样期间资源时序：[资源记录](%s)\n' "$(basename "${report%.md}.resources.txt")"
+    } >> "$report"
+  elif [[ "$mode" == s1-spike ]]; then
+    {
+      printf '\n## 尖峰请求计数\n\n| 并发 | 轮次 | 客户端尝试 | 服务收到 | 服务完成 | 开始 UTC | 结束 UTC | 判定 |\n|---:|---:|---:|---:|---:|---|---|---|\n'
+      sed -n 's/^SPIKE //p' "$classes/client.log"
+    } >> "$report"
+    audit_unknown
+  fi
+}
+audit_unknown() {
+  local unknown="$classes/unknown" output count
+  awk '/^UNKNOWN / {
+    if (NF!=5 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ ||
+        length($4)!=36 || $4 !~ /^[a-f0-9-]+$/ || $5 !~ /^[0-9]+$/) exit 1
+    print $2,$3,$4,$5
+  }' "$classes/client.log" > "$unknown" || return 1
+  count="$(wc -l < "$unknown" | tr -d ' ')"
+  printf '\n## 超时和 5xx 的提交结果\n\n待核对请求 %s 条。\n' "$count" >> "$report"
+  [[ "$count" != 0 ]] || return 0
+  if ! output="$({
+    printf 'CREATE TEMPORARY TABLE bench_unknown(auction_id BIGINT,user_id BIGINT,request_id CHAR(36),http_code INT);\n'
+    awk '{printf "INSERT INTO bench_unknown VALUES(%s,%s,%c%s%c,%s);\n",$1,$2,39,$3,39,$4}' "$unknown"
+    printf "SELECT u.auction_id,u.user_id,u.request_id,u.http_code,COALESCE(r.state,'未观察到提交'),COALESCE(CAST(b.version AS CHAR),'-') FROM bench_unknown u
+      JOIN auction a ON a.auction_id=u.auction_id AND %s
+      LEFT JOIN bid_request r ON r.auction_id=u.auction_id AND r.user_id=u.user_id AND r.request_id=u.request_id
+      LEFT JOIN bid_record b ON b.auction_id=u.auction_id AND b.user_id=u.user_id AND b.request_id=u.request_id;\n" "$(scope)"
+  } | db)"; then
+    printf '\n提交状态查询失败。\n' >> "$report"
+    return 1
+  fi
+  {
+    printf '\n| 拍品 | 买家 | 请求 ID | HTTP | 事务状态 | 出价版本 |\n|---|---|---|---|---|---|\n'
+    printf '%s\n' "$output" | awk -F '\t' '{printf "| %s | %s | %s | %s | %s | %s |\n",$1,$2,$3,$4,$5,$6}'
+    printf '\n表内状态为请求结束后执行 SQL 时的数据库快照。\n'
+  } >> "$report"
+  printf '%s\n' "$output" | awk -F '\t' -v count="$count" 'NF!=6 {bad=1} END {exit(bad || NR!=count)}'
+}
 run_java() {
   local mode="$1" expected="$2" cache="${3:-true}" rc=0 id version actual compared=0
   run="$(date -u +%Y%m%dT%H%M%SZ)-$(uuidgen | cut -c1-8 | tr 'A-F' 'a-f')"
   report="bench/reports/$run.md"
   if [[ "$mode" == s4 ]]; then fund_wallets || return 1; fi
   snapshot > "$classes/before" || true
+  if [[ "$mode" == s2-capacity ]]; then
+    capacity_monitor > "${report%.md}.resources.txt" 2>&1 &
+    monitor_pid=$!
+  fi
   "$java" -cp "$classes" AuctionBench "$base" "$run" "$peak" "$seconds" "$revision" "$report" "$mode" "$size" "$warmup" > "$classes/client.log" 2>&1 || rc=1
+  if [[ -n "$monitor_pid" ]]; then
+    kill "$monitor_pid" 2>/dev/null || true
+    wait "$monitor_pid" 2>/dev/null || true
+    monitor_pid=
+  fi
   cat "$classes/client.log"
   snapshot > "$classes/after" || true
   {
     printf '\n## 配置与资源快照\n\n- 场景 `%s`，缓存 `%s`，峰值 %s，每档 %ss，配置造数 %s，预热 %ss。\n' "$mode" "$cache" "$peak" "$seconds" "$size" "$warmup"
+    if [[ "$mode" == s1-spike ]]; then printf '\n每档尖峰轮次 %s，共 %s 个拍品。\n' "$size" "$expected"; fi
     printf '\n```text\n'; cat "$classes/before"; printf '\n---\n'; cat "$classes/after"; printf '```\n'
     awk '/^(详情成功=|METRIC )/{print "\n" $0}' "$classes/client.log"
   } >> "$report"
@@ -230,6 +309,7 @@ run_java() {
   if [[ "$rc" == 0 ]]; then
     case "$mode" in s4) fund_race || rc=1 ;; s5) expiry_metrics || rc=1 ;; s6-seed) recovery || rc=1 ;; esac
   fi
+  append_formal || rc=1
   append_sql || rc=1
   printf '\n**场景总结果 %s**\n' "$([[ "$rc" == 0 ]] && echo 通过 || echo 失败)" >> "$report"
   printf 'Report: %s\n' "$report"
@@ -238,9 +318,15 @@ run_java() {
 BENCH_CACHE_ENABLED=true "${compose[@]}" up -d --build mysql redis backend
 ready
 suite_rc=0
-for item in s1 s2 s3 s4 s5 s6; do
-  [[ "$scenario" == all || "$scenario" == "$item" ]] || continue
+for item in s1 s2 s3 s4 s5 s6 s1-spike s2-capacity; do
+  [[ "$scenario" == "$item" || ( "$scenario" == all && "$item" != *-* ) ]] || continue
   case "$item" in
+    s1-spike)
+      tiers=1
+      for tier in 128 500 1000; do if ((tier<peak)); then tiers=$((tiers+1)); fi; done
+      run_java s1-spike "$((tiers*size))" || suite_rc=1
+      ;;
+    s2-capacity) run_java s2-capacity "$size" || suite_rc=1 ;;
     s1) run_java s1 2 || suite_rc=1 ;;
     s2) run_java s2 "$size" || suite_rc=1 ;;
     s3)

@@ -14,6 +14,14 @@ export interface Auction {
   version: number;
 }
 
+export type AuctionCard = Pick<Auction, 'auctionId' | 'campusId' | 'title' |
+  'currentPriceCents' | 'minIncrementCents' | 'leaderUserId' | 'endAt' | 'status'> & { summary: string };
+
+export interface AuctionPage {
+  items: AuctionCard[];
+  nextCursor: string | null;
+}
+
 export interface Bid {
   userId: number;
   amountCents: number;
@@ -90,10 +98,15 @@ async function request<T>(path: string, method = 'GET', body?: unknown, extraHea
 }
 
 export const api = {
-  auctions: (campusId = 1, status?: string) => {
-    const params = new URLSearchParams({ campusId: String(campusId) });
-    if (status) params.set('status', status);
-    return request<Auction[]>(`/api/auctions?${params}`);
+  auctionPage: ({ status, query, cursor, mine }: {
+    status?: string; query?: string; cursor?: string | null; mine?: boolean;
+  } = {}) => {
+    const params = new URLSearchParams();
+    if (status && status !== 'ALL') params.set('status', status);
+    if (query) params.set('query', query);
+    if (cursor) params.set('cursor', cursor);
+    if (mine) params.set('mine', 'true');
+    return request<AuctionPage>(`/api/auctions/page?${params}`);
   },
   auction: (id: number) => request<Auction>(`/api/auctions/${id}`),
   bids: (id: number) => request<Bid[]>(`/api/auctions/${id}/bids`),

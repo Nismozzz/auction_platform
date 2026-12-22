@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
@@ -31,6 +32,20 @@ public class AuctionController {
     public List<AuctionService.AuctionView> list(@RequestParam(required = false) Long campusId,
                                                   @RequestParam(required = false) String status) {
         return auctions.list(campusId, status);
+    }
+
+    @GetMapping("/page")
+    public AuctionService.AuctionPage page(@RequestParam(defaultValue = "1") long campusId,
+                                           @RequestParam(required = false) String status,
+                                           @RequestParam(required = false) String query,
+                                           @RequestParam(defaultValue = "false") boolean mine,
+                                           @RequestHeader(value = "X-User-Id", required = false) Long userId,
+                                           @RequestParam(defaultValue = "24") int limit,
+                                           @RequestParam(required = false) String cursor) {
+        if (mine && (userId == null || userId < 1)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "missing user ID");
+        }
+        return auctions.page(campusId, status, query, mine ? userId : null, limit, cursor);
     }
 
     @GetMapping("/{auctionId}")

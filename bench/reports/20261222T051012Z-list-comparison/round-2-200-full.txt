@@ -1,0 +1,227 @@
+
+Summary:
+  Total:	60.1449 secs
+  Slowest:	3.5971 secs
+  Fastest:	0.0081 secs
+  Average:	0.3412 secs
+  Requests/sec:	592.2194
+  
+
+Response time histogram:
+  0.008 [1]	|
+  0.367 [26539]	|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+  0.726 [8409]	|■■■■■■■■■■■■■
+  1.085 [47]	|
+  1.444 [55]	|
+  1.803 [99]	|
+  2.161 [20]	|
+  2.520 [15]	|
+  2.879 [8]	|
+  3.238 [13]	|
+  3.597 [10]	|
+
+
+Latency distribution:
+  10%% in 0.2467 secs
+  25%% in 0.3172 secs
+  50%% in 0.3410 secs
+  75%% in 0.3663 secs
+  90%% in 0.3960 secs
+  95%% in 0.4158 secs
+  99%% in 0.5060 secs
+
+Details (average, fastest, slowest):
+  DNS+dialup:	0.0000 secs, 0.0000 secs, 0.0055 secs
+  DNS-lookup:	0.0000 secs, 0.0000 secs, 0.0000 secs
+  req write:	0.0000 secs, 0.0000 secs, 0.0022 secs
+  resp wait:	0.0796 secs, 0.0048 secs, 3.3267 secs
+  resp read:	0.2615 secs, 0.0005 secs, 0.4945 secs
+
+Status code distribution:
+  [200]	35216 responses
+
+Error distribution:
+  [221]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": dial tcp 127.0.0.1:18080: connect: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62197->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62202->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62203->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62205->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62206->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62209->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62211->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62212->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62213->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62214->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62217->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62218->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62221->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62222->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62226->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62246->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62247->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62248->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62253->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62254->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62255->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62256->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62257->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62259->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62260->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62267->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62272->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62273->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62274->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62275->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62282->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62286->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62287->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62288->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62290->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62291->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62292->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62295->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62296->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62297->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62298->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62299->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62302->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62305->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62307->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62308->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62312->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62314->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62315->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62321->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62322->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62323->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62325->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62326->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62328->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62331->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62332->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62333->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62334->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62336->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62337->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62338->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62339->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62340->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62341->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62342->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62343->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62344->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62345->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62348->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62349->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62352->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62356->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62362->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62369->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62371->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62392->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62394->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62395->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62399->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62408->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62409->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62410->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62411->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62412->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62413->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62414->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62416->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62417->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62418->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62423->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62424->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62449->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62464->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62467->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62472->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62481->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62485->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62487->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62491->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62492->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62498->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62501->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62503->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62504->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62505->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62508->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62510->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62511->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62512->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62516->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62517->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62518->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62519->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62521->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62523->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62529->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62530->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62540->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62543->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62548->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62549->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62552->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62556->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62557->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62563->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62565->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62568->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62570->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62571->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62572->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62574->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62577->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62582->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62587->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62594->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62598->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62599->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62600->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62602->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62606->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62607->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62608->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62612->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62613->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62614->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62616->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62617->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62620->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62621->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62622->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62624->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62625->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62629->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62630->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62633->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62637->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62638->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62640->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62641->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": read tcp 127.0.0.1:62648->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62309->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62313->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62316->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62324->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62329->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62335->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62364->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62372->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62380->127.0.0.1:18080: write: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62393->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62425->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62468->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62520->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62528->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62538->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62576->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62588->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62590->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62601->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62605->127.0.0.1:18080: write: broken pipe
+  [1]	Get "http://127.0.0.1:18080/api/auctions?campusId=3390646408": write tcp 127.0.0.1:62647->127.0.0.1:18080: write: connection reset by peer
+

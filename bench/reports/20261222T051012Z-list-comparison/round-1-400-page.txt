@@ -1,0 +1,64 @@
+
+Summary:
+  Total:	60.0287 secs
+  Slowest:	0.3436 secs
+  Fastest:	0.0007 secs
+  Average:	0.0350 secs
+  Requests/sec:	11429.6921
+  
+
+Response time histogram:
+  0.001 [1]	|
+  0.035 [433386]	|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
+  0.069 [191066]	|■■■■■■■■■■■■■■■■■■
+  0.104 [48698]	|■■■■
+  0.138 [10143]	|■
+  0.172 [2174]	|
+  0.206 [495]	|
+  0.241 [101]	|
+  0.275 [20]	|
+  0.309 [2]	|
+  0.344 [3]	|
+
+
+Latency distribution:
+  10%% in 0.0148 secs
+  25%% in 0.0182 secs
+  50%% in 0.0261 secs
+  75%% in 0.0460 secs
+  90%% in 0.0661 secs
+  95%% in 0.0813 secs
+  99%% in 0.1178 secs
+
+Details (average, fastest, slowest):
+  DNS+dialup:	0.0000 secs, 0.0000 secs, 0.0066 secs
+  DNS-lookup:	0.0000 secs, 0.0000 secs, 0.0000 secs
+  req write:	0.0000 secs, 0.0000 secs, 0.0048 secs
+  resp wait:	0.0344 secs, 0.0007 secs, 0.3430 secs
+  resp read:	0.0005 secs, 0.0000 secs, 0.0764 secs
+
+Status code distribution:
+  [200]	686089 responses
+
+Error distribution:
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57406->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57409->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57410->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57411->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57412->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57413->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57414->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57416->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57417->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57418->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57419->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57420->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57423->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57424->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57425->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57426->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57427->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57429->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57430->127.0.0.1:18080: read: connection reset by peer
+  [1]	Get "http://127.0.0.1:18080/api/auctions/page?campusId=3390646408&limit=24": read tcp 127.0.0.1:57432->127.0.0.1:18080: read: connection reset by peer
+

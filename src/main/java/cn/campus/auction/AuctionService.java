@@ -12,6 +12,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.DateTimeException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -46,9 +48,87 @@ public class AuctionService {
     }
 
     public List<AuctionView> list(Long campusId, String status) {
-        String sql = "SELECT * FROM auction WHERE (? IS NULL OR campus_id=?) AND (? IS NULL OR status=?) ORDER BY end_at,auction_id";
-        return jdbc.query(sql, (rs, row) -> auction(rs), campusId, campusId, status, status);
+        var sql = new StringBuilder("SELECT * FROM auction WHERE 1=1");
+        var args = new ArrayList<>();
+        if (campusId != null) {
+            sql.append(" AND campus_id=?");
+            args.add(campusId);
+        }
+        if (status != null) {
+            sql.append(" AND status=?");
+            args.add(status);
+        }
+        sql.append(" ORDER BY end_at,auction_id");
+        return jdbc.query(sql.toString(), (rs, row) -> auction(rs), args.toArray());
     }
+
+    public AuctionPage page(long campusId, String status, String query, Long participant, int limit, String cursor) {
+        if (limit < 1 || limit > 100 || (query != null && query.length() > 160)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid page size or search term");
+        }
+        var sql = new StringBuilder("""
+                SELECT auction_id,campus_id,title,LEFT(description,80) AS summary,
+                       current_price_cents,min_increment_cents,leader_user_id,end_at,status
+                FROM auction WHERE campus_id=?
+                """);
+        var args = new ArrayList<>();
+        args.add(campusId);
+        if ("OPEN".equals(status)) {
+            sql.append(" AND status IN ('SCHEDULED','LIVE')");
+        } else if ("ENDED".equals(status)) {
+            sql.append(" AND status NOT IN ('SCHEDULED','LIVE')");
+        } else if (status != null) {
+            sql.append(" AND status=?");
+            args.add(status);
+        }
+        if (participant != null) {
+            sql.append(" AND (seller_id=? OR leader_user_id=?)");
+            args.add(participant);
+            args.add(participant);
+        }
+        if (query != null && !query.isBlank()) {
+            sql.append(" AND LOCATE(LOWER(?),LOWER(CONCAT(title,' ',description)))>0");
+            args.add(query.strip());
+        }
+        if (cursor != null) {
+            Cursor after = Cursor.parse(cursor);
+            Timestamp endAt = Timestamp.from(after.endAt());
+            sql.append(" AND (end_at>? OR (end_at=? AND auction_id>?))");
+            args.add(endAt);
+            args.add(endAt);
+            args.add(after.auctionId());
+        }
+        sql.append(" ORDER BY end_at,auction_id LIMIT ?");
+        args.add(limit + 1);
+        List<AuctionCard> rows = jdbc.query(sql.toString(), (rs, row) -> new AuctionCard(
+                rs.getLong("auction_id"), rs.getLong("campus_id"), rs.getString("title"), rs.getString("summary"),
+                rs.getLong("current_price_cents"), rs.getLong("min_increment_cents"),
+                (Long) rs.getObject("leader_user_id"), rs.getTimestamp("end_at").toInstant(), rs.getString("status")),
+                args.toArray());
+        if (rows.size() <= limit) return new AuctionPage(rows, null);
+        AuctionCard last = rows.get(limit - 1);
+        return new AuctionPage(rows.subList(0, limit), last.endAt().toEpochMilli() + "-" + last.auctionId());
+    }
+
+    private record Cursor(Instant endAt, long auctionId) {
+        static Cursor parse(String value) {
+            try {
+                String[] parts = value.split("-", -1);
+                if (parts.length != 2) throw new IllegalArgumentException();
+                long millis = Long.parseLong(parts[0]);
+                long id = Long.parseLong(parts[1]);
+                if (millis < 0 || millis > 2_147_483_647_999L || id < 1) throw new IllegalArgumentException();
+                return new Cursor(Instant.ofEpochMilli(millis), id);
+            } catch (IllegalArgumentException | DateTimeException invalid) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid auction cursor");
+            }
+        }
+    }
+
+    public record AuctionCard(long auctionId, long campusId, String title, String summary,
+                              long currentPriceCents, long minIncrementCents, Long leaderUserId,
+                              Instant endAt, String status) {}
+    public record AuctionPage(List<AuctionCard> items, String nextCursor) {}
 
     public AuctionView detail(long auctionId) {
         AuctionView cached = cache.get(auctionId);

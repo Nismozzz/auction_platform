@@ -1,6 +1,6 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api, auctionStatus, formatDate, getUserId, setUserId, tradeStatus, yuan } from './api';
-import type { Auction, Bid, Trade, Wallet } from './api';
+import type { Auction, AuctionCard as AuctionCardData, Bid, Trade, Wallet } from './api';
 
 type Page = { name: 'square' | 'publish' | 'mine' | 'wallet' | 'detail'; auctionId?: number };
 
@@ -110,45 +110,62 @@ function PageHeading({ eyebrow, title, subtitle, action }: { eyebrow: string; ti
   return <div className="page-heading"><div><span className="eyebrow">{eyebrow}</span><h1>{title}<span className="heading-dot">.</span></h1><p>{subtitle}</p></div>{action}</div>;
 }
 
-function SquarePage({ userId }: { userId: number }) {
-  const [auctions, setAuctions] = useState<Auction[]>([]);
-  const [status, setStatus] = useState('ALL');
-  const [query, setQuery] = useState('');
+function useAuctionPages(status: string, query: string, mine: boolean, userId: number) {
+  const [auctions, setAuctions] = useState<AuctionCardData[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const load = useCallback(() => {
+  const sequence = useRef(0);
+  const load = useCallback(async (after: string | null = null) => {
+    const requestId = ++sequence.current;
     setLoading(true);
-    api.auctions().then(setAuctions).catch((reason: Error) => setError(reason.message)).finally(() => setLoading(false));
-  }, []);
-  useEffect(() => { load(); }, [load]);
-  const visible = useMemo(() => auctions.filter((auction) => {
-    const matchStatus = status === 'ALL' || (status === 'OPEN' ? ['SCHEDULED', 'LIVE'].includes(auction.status) : !['SCHEDULED', 'LIVE'].includes(auction.status));
-    return matchStatus && `${auction.title} ${auction.description}`.toLowerCase().includes(query.trim().toLowerCase());
-  }), [auctions, query, status]);
-  const activeCount = auctions.filter((auction) => ['SCHEDULED', 'LIVE'].includes(auction.status)).length;
-  const leadingCount = auctions.filter((auction) => auction.leaderUserId === userId).length;
+    setError('');
+    if (!after) {
+      setAuctions([]);
+      setCursor(null);
+    }
+    try {
+      const page = await api.auctionPage({ status, query, cursor: after, mine });
+      if (sequence.current !== requestId) return;
+      setAuctions((previous) => after ? [...previous, ...page.items] : page.items);
+      setCursor(page.nextCursor);
+    } catch (reason) {
+      if (sequence.current === requestId) setError((reason as Error).message);
+    } finally {
+      if (sequence.current === requestId) setLoading(false);
+    }
+  }, [status, query, mine, userId]);
+  useEffect(() => {
+    setLoading(true);
+    setCursor(null);
+    const timer = window.setTimeout(() => void load(), query ? 250 : 0);
+    return () => { window.clearTimeout(timer); ++sequence.current; };
+  }, [load, query]);
+  return { auctions, cursor, loading, error, load };
+}
+
+function SquarePage({ userId }: { userId: number }) {
+  const [status, setStatus] = useState('ALL');
+  const [query, setQuery] = useState('');
+  const { auctions, cursor, loading, error, load } = useAuctionPages(status, query.trim(), false, userId);
 
   return <div className="page square-page">
-    <PageHeading eyebrow="CAMPUS FINDS, FAIR BIDS" title="竞拍广场" subtitle="发现一件好物，出一个刚好的价格。" action={<button className="button button-light" onClick={load} disabled={loading}>↻ <span>刷新</span></button>} />
+    <PageHeading eyebrow="CAMPUS FINDS, FAIR BIDS" title="竞拍广场" subtitle="发现一件好物，出一个刚好的价格。" action={<button className="button button-light" onClick={() => void load()} disabled={loading}>↻ <span>刷新</span></button>} />
     <section className="market-hero"><div className="hero-copy"><span className="hero-label"><Icon name="sparkle" size={14} />校园好物，正在寻找下一位主人</span><h2>好东西，<br /><em>值得遇见。</em></h2><p>从数码到生活好物，参与一场简单透明的限时竞拍。</p><a className="button button-primary" href="#/publish">发布闲置 <Icon name="arrow" size={16} /></a></div><div className="hero-art" aria-hidden="true"><div className="art-sun" /><div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" /><div className="art-card"><span>JUST FOUND</span><div className="art-object">◉</div><strong>校园好物</strong><small>SECOND LIFE, FIRST CHOICE</small></div><div className="art-spark spark-a">✳</div><div className="art-spark spark-b">✳</div></div><span className="hero-stamp">GOOD FINDS<br />LIVE HERE</span></section>
-    <section className="overview-grid" aria-label="竞拍概览"><StatCard label="正在进行" value={String(activeCount).padStart(2, '0')} detail="件好物等待出价" tone="yellow" /><StatCard label="我正在领先" value={String(leadingCount).padStart(2, '0')} detail="件竞拍由你暂时领先" tone="white" /><StatCard label="透明竞价" value="实时" detail="每次出价都有记录" tone="white" /></section>
     <section className="market-section">
       <div className="section-heading"><div><span className="eyebrow">THE MARKETPLACE</span><h2>看看大家在拍什么</h2><p>每一件闲置，都值得一个新开始。</p></div><a className="text-link" href="#/publish">发布一件闲置 <Icon name="arrow" size={15} /></a></div>
-      <div className="market-controls"><label className="search-box"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索物品或描述" aria-label="搜索竞拍" /></label><div className="filter-tabs" role="tablist" aria-label="竞拍状态">{[['ALL', '全部'], ['OPEN', '进行中'], ['ENDED', '已结束']].map(([value, label]) => <button key={value} role="tab" aria-selected={status === value} className={status === value ? 'selected' : ''} onClick={() => setStatus(value)}>{label}</button>)}</div></div>
-      {error && <ErrorBanner message={error} onRetry={load} />}
-      {loading ? <div className="card-grid">{[1, 2, 3].map((item) => <div key={item} className="auction-skeleton" />)}</div> : visible.length ? <div className="card-grid">{visible.map((auction, index) => <AuctionCard key={auction.auctionId} auction={auction} index={index} />)}</div> : <EmptyState title={query ? '没有找到相关竞拍' : '这里还没有竞拍'} detail={query ? '试试换个关键词。' : '发布一件闲置，开启第一场竞拍。'} action={<a href="#/publish" className="button button-primary">发布闲置</a>} />}
+      <div className="market-controls"><label className="search-box"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={160} placeholder="搜索物品或描述" aria-label="搜索竞拍" /></label><div className="filter-tabs" role="tablist" aria-label="竞拍状态">{[['ALL', '全部'], ['OPEN', '进行中'], ['ENDED', '已结束']].map(([value, label]) => <button key={value} role="tab" aria-selected={status === value} className={status === value ? 'selected' : ''} onClick={() => setStatus(value)}>{label}</button>)}</div></div>
+      {error && <ErrorBanner message={error} onRetry={() => void load(cursor)} />}
+      {loading && !auctions.length ? <div className="card-grid">{[1, 2, 3].map((item) => <div key={item} className="auction-skeleton" />)}</div> : auctions.length ? <div className="card-grid">{auctions.map((auction, index) => <AuctionCard key={auction.auctionId} auction={auction} index={index} />)}</div> : <EmptyState title={query ? '没有找到相关竞拍' : '这里还没有竞拍'} detail={query ? '试试换个关键词。' : '发布一件闲置，开启第一场竞拍。'} action={<a href="#/publish" className="button button-primary">发布闲置</a>} />}
+      {cursor && <button className="button button-light" disabled={loading} onClick={() => void load(cursor)}>{loading ? '加载中…' : '加载更多'}</button>}
     </section>
   </div>;
 }
 
-function StatCard({ label, value, detail, tone }: { label: string; value: string; detail: string; tone: 'yellow' | 'white' }) {
-  return <article className={`stat-card stat-${tone}`}><span>{label}</span><strong>{value}</strong><small>{detail}</small></article>;
-}
-
-function AuctionCard({ auction, index = 0 }: { auction: Auction; index?: number }) {
+function AuctionCard({ auction, index = 0 }: { auction: AuctionCardData; index?: number }) {
   return <article className="auction-card" style={{ animationDelay: `${index * 55}ms` }}>
     <a className={`item-art item-art-${index % 4}`} href={`#/auction/${auction.auctionId}`} aria-label={`查看${auction.title}详情`}><span className="item-art-label">CAMPUS<br />REUSE</span><span className="item-symbol">{['◉', '▱', '⌁', '◒'][index % 4]}</span><span className="item-number">NO. {String(auction.auctionId).padStart(3, '0')}</span><span className="item-arrow"><Icon name="arrow" size={16} /></span></a>
-    <div className="auction-card-body"><div className="card-meta"><StatusPill status={auction.status} /><span>校区 0{auction.campusId}</span></div><a className="card-title" href={`#/auction/${auction.auctionId}`}>{auction.title}</a><p className="card-description">{auction.description}</p><div className="price-row"><span>当前价<strong>{yuan(auction.currentPriceCents)}</strong></span><span>最低加价<strong>{yuan(auction.minIncrementCents)}</strong></span></div><div className="card-footer"><span><Icon name="clock" size={15} />{['SCHEDULED', 'LIVE'].includes(auction.status) ? `截止 ${formatDate(auction.endAt)}` : '竞拍已结束'}</span><a href={`#/auction/${auction.auctionId}`} className="card-link">查看详情 <Icon name="arrow" size={14} /></a></div></div>
+    <div className="auction-card-body"><div className="card-meta"><StatusPill status={auction.status} /><span>校区 0{auction.campusId}</span></div><a className="card-title" href={`#/auction/${auction.auctionId}`}>{auction.title}</a><p className="card-description">{auction.summary}</p><div className="price-row"><span>当前价<strong>{yuan(auction.currentPriceCents)}</strong></span><span>最低加价<strong>{yuan(auction.minIncrementCents)}</strong></span></div><div className="card-footer"><span><Icon name="clock" size={15} />{['SCHEDULED', 'LIVE'].includes(auction.status) ? `截止 ${formatDate(auction.endAt)}` : '竞拍已结束'}</span><a href={`#/auction/${auction.auctionId}`} className="card-link">查看详情 <Icon name="arrow" size={14} /></a></div></div>
   </article>;
 }
 
@@ -249,15 +266,17 @@ function FormSection({ number, title, note, children }: { number: string; title:
 }
 
 function MinePage({ userId, notify }: { userId: number; notify: (message: string) => void }) {
-  const [auctions, setAuctions] = useState<Auction[]>([]);
+  const { auctions, cursor, loading, error: auctionError, load: loadAuctions } = useAuctionPages('ALL', '', true, userId);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [error, setError] = useState('');
   const [busyTrade, setBusyTrade] = useState<number | null>(null);
-  const load = useCallback(async () => {
-    try { const [allAuctions, allTrades] = await Promise.all([api.auctions(), api.trades()]); setAuctions(allAuctions.filter((auction) => auction.sellerId === userId || auction.leaderUserId === userId)); setTrades(allTrades); }
+  const loadTrades = useCallback(async () => {
+    setError('');
+    try { setTrades(await api.trades()); }
     catch (reason) { setError((reason as Error).message); }
   }, [userId]);
-  useEffect(() => { void load(); }, [load]);
+  const load = async () => { await Promise.all([loadAuctions(), loadTrades()]); };
+  useEffect(() => { void loadTrades(); }, [loadTrades]);
   const action = async (trade: Trade, operation: 'pay' | 'confirm') => {
     setBusyTrade(trade.tradeId); setError('');
     try { if (operation === 'pay') await api.pay(trade.tradeId); else await api.confirmHandoff(trade.tradeId); notify(operation === 'pay' ? '模拟支付成功，金额已冻结' : '交接确认已提交'); await load(); }
@@ -265,8 +284,8 @@ function MinePage({ userId, notify }: { userId: number; notify: (message: string
     finally { setBusyTrade(null); }
   };
   const hasContent = auctions.length > 0 || trades.length > 0;
-  return <div className="page"><PageHeading eyebrow="YOUR CAMPUS ACTIVITY" title="我的竞拍与交易" subtitle="追踪自己发布、领先和完成中的校园交易。" action={<button className="button button-light" onClick={() => void load()}>↻ 刷新</button>} />{error && <ErrorBanner message={error} />}
-    {!hasContent && !error ? <EmptyState title="还没有竞拍记录" detail="发布一件闲置，或去广场参与竞拍。" action={<a className="button button-primary" href="#/square">前往竞拍广场</a>} /> : <><section className="mine-section"><div className="section-heading compact-heading"><div><span className="eyebrow">AUCTIONS</span><h2>我的竞拍</h2></div><span className="record-count">{auctions.length} 件</span></div>{auctions.length ? <div className="card-grid">{auctions.map((auction, index) => <AuctionCard key={auction.auctionId} auction={auction} index={index} />)}</div> : <div className="inline-empty">还没有发布或领先的竞拍。</div>}</section><section className="mine-section"><div className="section-heading compact-heading"><div><span className="eyebrow">TRADES</span><h2>交易进度</h2></div><span className="record-count">{trades.length} 笔</span></div>{trades.length ? <div className="trade-list">{trades.map((trade) => <article key={trade.tradeId} className="trade-row"><div className="trade-id"><span>TRADE NO. {trade.tradeId}</span><a href={`#/auction/${trade.auctionId}`}>竞拍 #{trade.auctionId}</a></div><div className="trade-amount"><small>成交金额</small><strong>{yuan(trade.amountCents)}</strong></div><div className="trade-progress"><StatusPill status={trade.status} trade /><small>{trade.status === 'AWAITING_PAYMENT' ? `支付截止 ${formatDate(trade.paymentDeadline)}` : `买家${trade.buyerConfirmed ? '已' : '待'}确认 · 卖家${trade.sellerConfirmed ? '已' : '待'}确认`}</small></div><div className="trade-action">{trade.status === 'AWAITING_PAYMENT' && trade.buyerId === userId && <button className="button button-primary" disabled={busyTrade === trade.tradeId} onClick={() => void action(trade, 'pay')}>{busyTrade === trade.tradeId ? '处理中…' : '模拟支付'}</button>}{trade.status === 'PAID_AWAITING_HANDOFF' && <button className="button button-primary" disabled={busyTrade === trade.tradeId} onClick={() => void action(trade, 'confirm')}>{busyTrade === trade.tradeId ? '提交中…' : '确认线下交接'}</button>}{trade.status === 'COMPLETED' && <span className="complete-label">✓ 已完成</span>}</div></article>)}</div> : <div className="inline-empty">竞拍结束并产生买家后，交易会显示在这里。</div>}</section></>}
+  return <div className="page"><PageHeading eyebrow="YOUR CAMPUS ACTIVITY" title="我的竞拍与交易" subtitle="追踪自己发布、领先和完成中的校园交易。" action={<button className="button button-light" onClick={() => void load()}>↻ 刷新</button>} />{(error || auctionError) && <ErrorBanner message={error || auctionError} />}
+    {!hasContent && !error && !auctionError && !loading ? <EmptyState title="还没有竞拍记录" detail="发布一件闲置，或去广场参与竞拍。" action={<a className="button button-primary" href="#/square">前往竞拍广场</a>} /> : <><section className="mine-section"><div className="section-heading compact-heading"><div><span className="eyebrow">AUCTIONS</span><h2>我的竞拍</h2></div><span className="record-count">{auctions.length} 件</span></div>{auctions.length ? <div className="card-grid">{auctions.map((auction, index) => <AuctionCard key={auction.auctionId} auction={auction} index={index} />)}</div> : <div className="inline-empty">还没有发布或领先的竞拍。</div>}{cursor && <button className="button button-light" disabled={loading} onClick={() => void loadAuctions(cursor)}>加载更多</button>}</section><section className="mine-section"><div className="section-heading compact-heading"><div><span className="eyebrow">TRADES</span><h2>交易进度</h2></div><span className="record-count">{trades.length} 笔</span></div>{trades.length ? <div className="trade-list">{trades.map((trade) => <article key={trade.tradeId} className="trade-row"><div className="trade-id"><span>TRADE NO. {trade.tradeId}</span><a href={`#/auction/${trade.auctionId}`}>竞拍 #{trade.auctionId}</a></div><div className="trade-amount"><small>成交金额</small><strong>{yuan(trade.amountCents)}</strong></div><div className="trade-progress"><StatusPill status={trade.status} trade /><small>{trade.status === 'AWAITING_PAYMENT' ? `支付截止 ${formatDate(trade.paymentDeadline)}` : `买家${trade.buyerConfirmed ? '已' : '待'}确认 · 卖家${trade.sellerConfirmed ? '已' : '待'}确认`}</small></div><div className="trade-action">{trade.status === 'AWAITING_PAYMENT' && trade.buyerId === userId && <button className="button button-primary" disabled={busyTrade === trade.tradeId} onClick={() => void action(trade, 'pay')}>{busyTrade === trade.tradeId ? '处理中…' : '模拟支付'}</button>}{trade.status === 'PAID_AWAITING_HANDOFF' && <button className="button button-primary" disabled={busyTrade === trade.tradeId} onClick={() => void action(trade, 'confirm')}>{busyTrade === trade.tradeId ? '提交中…' : '确认线下交接'}</button>}{trade.status === 'COMPLETED' && <span className="complete-label">✓ 已完成</span>}</div></article>)}</div> : <div className="inline-empty">竞拍结束并产生买家后，交易会显示在这里。</div>}</section></>}
   </div>;
 }
 

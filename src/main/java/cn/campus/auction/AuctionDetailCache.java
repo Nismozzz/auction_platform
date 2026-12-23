@@ -1,5 +1,6 @@
 package cn.campus.auction;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,11 +12,23 @@ import io.micrometer.core.instrument.MeterRegistry;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Component
 public class AuctionDetailCache {
     private static final Logger log = LoggerFactory.getLogger(AuctionDetailCache.class);
-    private static final Duration TTL = Duration.ofSeconds(300);
+    private static final long TTL_SECONDS = 300;
+    private static final long TTL_JITTER_SECONDS = 30;
+    private static final long REFRESH_WINDOW_SECONDS = 60;
+    private static final Duration NOT_FOUND_TTL = Duration.ofSeconds(30);
+    private static final String NOT_FOUND = "NOT_FOUND";
+    private static final DefaultRedisScript<Long> WRITE_NOT_FOUND = new DefaultRedisScript<>("""
+            if redis.call('EXISTS', KEYS[1], KEYS[2]) == 0 then
+              redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+              return 1
+            end
+            return 0
+            """, Long.class);
     private static final DefaultRedisScript<Long> VERSIONED_WRITE = new DefaultRedisScript<>("""
             local latestVersion = redis.call('GET', KEYS[2])
             if latestVersion and tonumber(latestVersion) > tonumber(ARGV[1]) then
@@ -39,12 +52,27 @@ public class AuctionDetailCache {
         this.enabled = enabled;
     }
 
-    public AuctionService.AuctionView get(long auctionId) {
+    record Entry(AuctionService.AuctionView auction, long refreshAfterMillis) {
+        boolean needsRefresh() {
+            return auction != null && System.currentTimeMillis() >= refreshAfterMillis;
+        }
+    }
+
+    boolean isEnabled() {
+        return enabled;
+    }
+
+    Entry get(long auctionId) {
         if (!enabled) return null;
         try {
             String value = redis.opsForValue().get(key(auctionId));
             metrics.counter(value == null ? "auction.cache.miss" : "auction.cache.hit").increment();
-            return value == null ? null : mapper.readValue(value, AuctionService.AuctionView.class);
+            if (value == null) return null;
+            if (NOT_FOUND.equals(value)) return new Entry(null, 0);
+            JsonNode json = mapper.readTree(value);
+            if (json.has("refreshAfterMillis")) return mapper.treeToValue(json, Entry.class);
+            // Entries written before logical expiry was introduced can be refreshed on access.
+            return new Entry(mapper.treeToValue(json, AuctionService.AuctionView.class), 0);
         } catch (Exception exception) {
             metrics.counter("auction.cache.failure", "operation", "read").increment();
             log.warn("auction detail cache read failed auctionId={}", auctionId, exception);
@@ -55,12 +83,26 @@ public class AuctionDetailCache {
     public void put(AuctionService.AuctionView auction) {
         if (!enabled) return;
         try {
-            String value = mapper.writeValueAsString(auction);
+            long ttlSeconds = TTL_SECONDS + ThreadLocalRandom.current()
+                    .nextLong(-TTL_JITTER_SECONDS, TTL_JITTER_SECONDS + 1);
+            long refreshAfter = System.currentTimeMillis() + Duration.ofSeconds(ttlSeconds - REFRESH_WINDOW_SECONDS).toMillis();
+            String value = mapper.writeValueAsString(new Entry(auction, refreshAfter));
             redis.execute(VERSIONED_WRITE, List.of(key(auction.auctionId()), versionKey(auction.auctionId())),
-                    Long.toString(auction.version()), value, Long.toString(TTL.toSeconds()));
+                    Long.toString(auction.version()), value, Long.toString(ttlSeconds));
         } catch (Exception exception) {
             metrics.counter("auction.cache.failure", "operation", "write").increment();
             log.warn("auction detail cache write failed auctionId={}", auction.auctionId(), exception);
+        }
+    }
+
+    void putNotFound(long auctionId) {
+        if (!enabled) return;
+        try {
+            redis.execute(WRITE_NOT_FOUND, List.of(key(auctionId), versionKey(auctionId)),
+                    NOT_FOUND, Long.toString(NOT_FOUND_TTL.toSeconds()));
+        } catch (Exception exception) {
+            metrics.counter("auction.cache.failure", "operation", "write").increment();
+            log.warn("auction detail negative cache write failed auctionId={}", auctionId, exception);
         }
     }
 

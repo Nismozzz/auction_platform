@@ -1,5 +1,8 @@
 package cn.campus.auction;
 
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.http.HttpStatus;
@@ -15,10 +18,26 @@ import java.time.Instant;
 import java.time.DateTimeException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 @Service
 public class AuctionService {
+    private static final Logger log = LoggerFactory.getLogger(AuctionService.class);
+
+    private final ConcurrentHashMap<Long, DetailLock> detailLocks = new ConcurrentHashMap<>();
+    private final Set<Long> pendingRefreshes = ConcurrentHashMap.newKeySet();
+    private final ThreadPoolExecutor detailRefresher = new ThreadPoolExecutor(
+            1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64),
+            task -> new Thread(task, "auction-detail-refresh"));
+
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final AuctionDetailCache cache;
@@ -44,7 +63,10 @@ public class AuctionService {
                     auctionId, "{\"auctionId\":" + auctionId + "}", Timestamp.from(request.endAt()));
             return auctionId;
         });
-        return detail(id);
+        // The ID may have been queried and negatively cached before publication.
+        AuctionView published = requireAuction(queryDetail(id));
+        cache.put(published);
+        return published;
     }
 
     public List<AuctionView> list(Long campusId, String status) {
@@ -131,25 +153,102 @@ public class AuctionService {
     public record AuctionPage(List<AuctionCard> items, String nextCursor) {}
 
     public AuctionView detail(long auctionId) {
-        AuctionView cached = cache.get(auctionId);
-        if (cached != null) return cached;
+        if (auctionId <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid auction id");
+        if (!cache.isEnabled()) return requireAuction(queryDetail(auctionId));
+
+        AuctionDetailCache.Entry cached = cache.get(auctionId);
+        if (cached != null) return serveCached(auctionId, cached);
+
+        return withDetailLock(auctionId, () -> {
+            AuctionDetailCache.Entry rechecked = cache.get(auctionId);
+            if (rechecked != null) return serveCached(auctionId, rechecked);
+
+            AuctionView result = queryDetail(auctionId);
+            if (result == null) cache.putNotFound(auctionId);
+            else cache.put(result);
+            return requireAuction(result);
+        });
+    }
+
+    private AuctionView serveCached(long auctionId, AuctionDetailCache.Entry cached) {
+        if (cached.needsRefresh()) scheduleDetailRefresh(auctionId);
+        return requireAuction(cached.auction());
+    }
+
+    private void scheduleDetailRefresh(long auctionId) {
+        if (!pendingRefreshes.add(auctionId)) return;
+        try {
+            detailRefresher.execute(() -> {
+                try {
+                    withDetailLock(auctionId, () -> {
+                        AuctionDetailCache.Entry latest = cache.get(auctionId);
+                        if (latest == null || latest.needsRefresh()) {
+                            AuctionView current = queryDetail(auctionId);
+                            if (current != null) cache.put(current);
+                        }
+                        return null;
+                    });
+                } catch (RuntimeException exception) {
+                    log.warn("auction detail background refresh failed auctionId={}", auctionId, exception);
+                } finally {
+                    pendingRefreshes.remove(auctionId);
+                }
+            });
+        } catch (RejectedExecutionException rejected) {
+            pendingRefreshes.remove(auctionId);
+        }
+    }
+
+    @PreDestroy
+    void stopDetailRefresher() {
+        detailRefresher.shutdownNow();
+    }
+
+    private <T> T withDetailLock(long auctionId, Supplier<T> action) {
+        DetailLock entry = detailLocks.compute(auctionId, (id, existing) -> {
+            DetailLock lock = existing == null ? new DetailLock() : existing;
+            lock.users++;
+            return lock;
+        });
+        entry.lock.lock();
+        try {
+            return action.get();
+        } finally {
+            entry.lock.unlock();
+            detailLocks.compute(auctionId, (id, existing) -> --entry.users == 0 ? null : entry);
+        }
+    }
+
+    private static final class DetailLock {
+        private final ReentrantLock lock = new ReentrantLock();
+        // Updated only inside ConcurrentHashMap.compute for this auction ID.
+        private int users;
+    }
+
+    private AuctionView queryDetail(long auctionId) {
         metrics.counter("auction.detail.db.query").increment();
-        AuctionView result = jdbc.query("SELECT * FROM auction WHERE auction_id=?", rs -> rs.next() ? auction(rs) : null, auctionId);
+        return findAuction(auctionId);
+    }
+
+    private AuctionView findAuction(long auctionId) {
+        return jdbc.query("SELECT * FROM auction WHERE auction_id=?", rs -> rs.next() ? auction(rs) : null, auctionId);
+    }
+
+    private static AuctionView requireAuction(AuctionView result) {
         if (result == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "auction not found");
-        cache.put(result);
         return result;
     }
 
     public void refreshCache(long auctionId) {
-        AuctionView current = jdbc.query("SELECT * FROM auction WHERE auction_id=?", rs -> rs.next() ? auction(rs) : null, auctionId);
+        AuctionView current = findAuction(auctionId);
         if (current != null) cache.put(current);
     }
 
     public boolean reconcileCache(long auctionId) {
-        AuctionView current = jdbc.query("SELECT * FROM auction WHERE auction_id=?", rs -> rs.next() ? auction(rs) : null, auctionId);
+        AuctionView current = findAuction(auctionId);
         if (current == null) return false;
-        AuctionView cached = cache.get(auctionId);
-        if (cached == null || cached.version() != current.version()) {
+        AuctionDetailCache.Entry cached = cache.get(auctionId);
+        if (cached == null || cached.auction() == null || cached.auction().version() != current.version()) {
             cache.put(current);
             return true;
         }
@@ -160,9 +259,9 @@ public class AuctionService {
         metrics.counter("auction.bid.received").increment();
         BidResult result;
         try {
+            AuctionView current = detail(auctionId);
+            if (current.sellerId() == userId) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "seller cannot bid");
             result = transactions.execute(status -> {
-                AuctionView current = detail(auctionId);
-                if (current.sellerId() == userId) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "seller cannot bid");
                 String digest = auctionId + ":" + request.amountCents() + ":" + request.expectedVersion();
                 jdbc.update("INSERT INTO bid_request(user_id,request_id,auction_id,request_digest,state) VALUES(?,?,?,?,'PROCESSING')",
                         userId, requestId.toString(), auctionId, digest);

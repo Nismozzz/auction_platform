@@ -26,6 +26,41 @@ services:
       timeout: 3s
       retries: 12
     restart: unless-stopped
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.3.3
+    command: ["sh", "mqnamesrv"]
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn128m"
+    restart: unless-stopped
+  rocketmq-store-init:
+    image: apache/rocketmq:5.3.3
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec", "chown rocketmq:rocketmq /home/rocketmq/store"]
+    volumes:
+      - auction-rocketmq:/home/rocketmq/store
+  rocketmq:
+    image: apache/rocketmq:5.3.3
+    command: ["sh", "mqbroker", "-n", "rocketmq-namesrv:9876", "-c", "/home/rocketmq/auction-broker.conf", "--enable-proxy"]
+    environment:
+      NAMESRV_ADDR: rocketmq-namesrv:9876
+      JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m -XX:MaxDirectMemorySize=512m"
+    depends_on:
+      rocketmq-namesrv:
+        condition: service_started
+      rocketmq-store-init:
+        condition: service_completed_successfully
+    volumes:
+      - auction-rocketmq:/home/rocketmq/store
+      - ./rocketmq/broker.conf:/home/rocketmq/auction-broker.conf:ro
+    restart: unless-stopped
+  rocketmq-init:
+    image: apache/rocketmq:5.3.3
+    entrypoint: ["/bin/sh", "/home/rocketmq/init-auction.sh"]
+    volumes:
+      - ./rocketmq/init-auction.sh:/home/rocketmq/init-auction.sh:ro
+    depends_on:
+      rocketmq:
+        condition: service_started
   backend:
     build: .
     environment:
@@ -33,6 +68,9 @@ services:
       DB_USER: auction
       DB_PASSWORD: ${DB_PASSWORD:-auction_dev}
       REDIS_HOST: redis
+      AUCTION_ROCKETMQ_ENABLED: ${AUCTION_ROCKETMQ_ENABLED:-true}
+      AUCTION_ROCKETMQ_ENDPOINTS: rocketmq:8081
+      AUCTION_EXPIRY_SCAN_INTERVAL_MS: ${AUCTION_EXPIRY_SCAN_INTERVAL_MS:-5000}
     depends_on:
       mysql:
         condition: service_healthy
@@ -56,3 +94,4 @@ services:
     restart: unless-stopped
 volumes:
   auction-mysql:
+  auction-rocketmq:

@@ -6,7 +6,7 @@
 
 - P0：竞拍发布、校区/状态筛选、详情、出价历史；竞拍表、状态日志、请求幂等表、出价表和 Outbox 表；卖家禁止自竞拍；时间窗口和状态由数据库约束。
 - P1：同一事务内执行版本 CAS、写入不可变出价事实、完成幂等结果和记录 Outbox。唯一键保障请求与竞拍版本不重复。出价必须达到当前价加最低加价幅度。重复请求 ID 且参数相同会返回已保存结果，参数不同返回冲突。
-- P2：发布时将到期事件写入 Outbox；Worker 对到期竞拍进行数据库扫描，通过状态与版本条件更新裁决为 `ENDED_UNSOLD` 或 `ENDED_AWAITING_PAYMENT`，并记录状态日志和结束事件。重复/迟到扫描由终态条件自然幂等。
+- P2：发布时将到期事件写入 Outbox；启用 RocketMQ 后，到期前由投递器发送定时消息，数据库扫描负责兜底。消费者和扫描任务通过同一个事务裁决为 `ENDED_UNSOLD` 或 `ENDED_AWAITING_PAYMENT`，并记录状态日志和结束事件。
 - P3：到期后唯一生成交易单；买家支付冻结模拟余额，买卖双方分别确认线下交接后结算；未支付订单超时关闭。账户快照和不可变账本在同一事务更新，账本业务号唯一。
 - P4：竞拍详情使用 Cache Aside；Redis 写入用 Lua 校验单调版本，缓存故障回源 MySQL；Worker 周期抽样比对数据库并修复缺失或落后缓存。
 - P5：接入 Actuator、Prometheus 指标和只读对账任务，覆盖钱包快照、账本平衡、结束竞拍与交易单关系及完成态一致性。发现差异只记录指标和错误日志，不自动改写业务事实。
@@ -60,6 +60,14 @@ curl -X POST http://localhost:8080/api/auctions/1/bids \
 
 请求结果查询：`GET /api/bid-requests/{requestId}`，同样需要 `X-User-Id`。
 
+## RocketMQ 拍品到期
+
+`docker compose up -d --build` 会启动 RocketMQ NameServer、带 gRPC Proxy 的 Broker 和初始化容器，创建 `auction-expiry` 延迟主题及 `auction-expiry-workers` 消费组。服务端默认通过内部地址 `rocketmq:8081` 连接，管理和消息端口仅在 Compose 网络内使用。可以用 `docker compose logs rocketmq-init backend` 检查初始化和投递。
+
+投递器扫描一小时内到期的 `AUCTION_END`，使用 `available_at` 作为定时送达时间，收到 Broker 确认后将 Outbox 标为 `SENT`。应用在确认后、更新 Outbox 前退出可能产生重复投递。消费者按 MySQL 的截止时间、状态和版本裁决，已结束的拍品直接确认消息，过早到达或处理失败的消息交给 RocketMQ 重试。到期扫描仍会兜底，Compose 默认每 5 秒扫描一次，付款超时扫描仍使用原配置。
+
+从宿主机直接运行后端时，默认关闭 RocketMQ。接入已有 Broker 时，先创建上述主题和消费组，再设置 `AUCTION_ROCKETMQ_ENABLED=true` 和 `AUCTION_ROCKETMQ_ENDPOINTS=<Proxy 地址:端口>`，需要 TLS 时设置 `AUCTION_ROCKETMQ_SSL=true`。仅启动 MySQL 扫描模式可以运行 `AUCTION_ROCKETMQ_ENABLED=false docker compose up -d --build backend frontend`。压测 Compose 环境默认使用数据库扫描。
+
 ## 压测
 
 以下数据来自本机隔离 Docker 环境，客户端、应用、MySQL 和 Redis 共用宿主机。列表接口使用同一校区的 500 条拍品，采用 `hey` 闭环模型，50 / 100 / 200 / 400 / 800 并发各跑三轮，每档预热 15 秒、采样 60 秒。成功 QPS 按 HTTP 200 数除以实测时间计算，P99 为响应耗时分位数。
@@ -109,6 +117,6 @@ curl -X POST http://localhost:8080/api/auctions/1/bids \
 
 ## 当前边界
 
-P2 的 Outbox 持久化和数据库到期扫描已实现，独立 RocketMQ 定时消息投递/消费适配器尚未接入，因此到期裁决目前依赖数据库扫描。P3 使用模拟余额，没有真实支付能力。身份和校区资格仍由演示请求头提供，不能代表校园认证或生产权限控制。
+RocketMQ 单 Broker 的 Compose 配置用于本地开发。P3 使用模拟余额，没有真实支付能力。身份和校区资格仍由演示请求头提供，不能代表校园认证或生产权限控制。
 
 支付 API 为 `POST /api/trades/{tradeId}/pay`。买家和卖家都调用 `POST /api/trades/{tradeId}/handoff/confirm` 确认后才结算。演示钱包初始余额为 1000 元，用户 ID 为 1001、1002、2001、2002。查询钱包使用 `GET /api/me/wallet`。Prometheus 指标位于 `/actuator/prometheus`，健康检查位于 `/actuator/health`。

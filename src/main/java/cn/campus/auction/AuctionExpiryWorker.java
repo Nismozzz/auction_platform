@@ -34,13 +34,11 @@ public class AuctionExpiryWorker {
         this.cacheEnabled = cacheEnabled;
     }
 
-    @Scheduled(fixedDelayString = "${auction.worker.scan-interval-ms:1000}")
+    @Scheduled(fixedDelayString = "${auction.worker.expiry-scan-interval-ms}")
     public void scanExpiredAuctions() {
         List<Long> ids = jdbc.query("SELECT auction_id FROM auction WHERE status IN ('SCHEDULED','LIVE') AND end_at<=CURRENT_TIMESTAMP(3) ORDER BY end_at LIMIT 100",
                 (rs, row) -> rs.getLong(1));
-        ids.forEach(auctionId -> {
-            if (finish(auctionId)) auctions.refreshCache(auctionId);
-        });
+        ids.forEach(this::expireAuction);
     }
 
     @Scheduled(fixedDelayString = "${auction.worker.scan-interval-ms:1000}")
@@ -58,11 +56,19 @@ public class AuctionExpiryWorker {
         ids.stream().filter(auctions::reconcileCache).forEach(ignored -> metrics.counter("auction.cache.repaired").increment());
     }
 
-    private boolean finish(long auctionId) {
-        Boolean finished = transactions.execute(status -> {
-            var row = jdbc.query("SELECT campus_id,status,leader_user_id,version FROM auction WHERE auction_id=? FOR UPDATE",
-                    rs -> rs.next() ? new Row(rs.getLong(1), rs.getString(2), (Long) rs.getObject(3), rs.getLong(4)) : null, auctionId);
-            if (row == null || !(row.status.equals("SCHEDULED") || row.status.equals("LIVE"))) return false;
+    enum ExpiryResult { EXPIRED, ALREADY_HANDLED, NOT_DUE }
+
+    ExpiryResult expireAuction(long auctionId) {
+        ExpiryResult result = transactions.execute(status -> {
+            var row = jdbc.query("""
+                    SELECT status,leader_user_id,version,end_at<=CURRENT_TIMESTAMP(3) AS due
+                    FROM auction WHERE auction_id=? FOR UPDATE
+                    """, rs -> rs.next() ? new Row(rs.getString("status"), (Long) rs.getObject("leader_user_id"),
+                    rs.getLong("version"), rs.getBoolean("due")) : null, auctionId);
+            if (row == null || !(row.status.equals("SCHEDULED") || row.status.equals("LIVE"))) {
+                return ExpiryResult.ALREADY_HANDLED;
+            }
+            if (!row.due) return ExpiryResult.NOT_DUE;
             String target = row.leaderUserId == null ? "ENDED_UNSOLD" : "ENDED_AWAITING_PAYMENT";
             int changed = jdbc.update("UPDATE auction SET status=?,version=version+1,updated_at=CURRENT_TIMESTAMP(3) WHERE auction_id=? AND status=? AND version=? AND end_at<=CURRENT_TIMESTAMP(3)",
                     target, auctionId, row.status, row.version);
@@ -76,10 +82,11 @@ public class AuctionExpiryWorker {
                 jdbc.update("INSERT INTO outbox_event(aggregate_id,event_type,payload,available_at,status) VALUES(?,'AUCTION_ENDED',?,CURRENT_TIMESTAMP(3),'PENDING')",
                         auctionId, "{\"auctionId\":" + auctionId + ",\"status\":\"" + target + "\"}");
             }
-            return changed == 1;
+            return changed == 1 ? ExpiryResult.EXPIRED : ExpiryResult.NOT_DUE;
         });
-        return Boolean.TRUE.equals(finished);
+        if (result == ExpiryResult.EXPIRED) auctions.refreshCache(auctionId);
+        return result;
     }
 
-    private record Row(long campusId, String status, Long leaderUserId, long version) {}
+    private record Row(String status, Long leaderUserId, long version, boolean due) {}
 }

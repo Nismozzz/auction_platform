@@ -12,7 +12,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/schema.sql,classpath:db/auction-page-index.sql
+      schema-locations: classpath:db/schema.sql,classpath:db/auction-page-index.sql,classpath:db/outbox-dispatch-index.sql
 server:
   port: ${PORT:8080}
 management:
@@ -26,6 +26,12 @@ management:
 auction:
   worker:
     scan-interval-ms: ${AUCTION_SCAN_INTERVAL_MS:1000}
+    expiry-scan-interval-ms: ${AUCTION_EXPIRY_SCAN_INTERVAL_MS:${auction.worker.scan-interval-ms}}
+  rocketmq:
+    enabled: ${AUCTION_ROCKETMQ_ENABLED:false}
+    endpoints: ${AUCTION_ROCKETMQ_ENDPOINTS:localhost:8081}
+    ssl: ${AUCTION_ROCKETMQ_SSL:false}
+    poll-interval-ms: ${AUCTION_ROCKETMQ_POLL_INTERVAL_MS:1000}
   cache:
     enabled: ${AUCTION_CACHE_ENABLED:true}
     verify-interval-ms: ${AUCTION_CACHE_VERIFY_INTERVAL_MS:30000}

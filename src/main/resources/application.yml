@@ -12,7 +12,7 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/schema.sql,classpath:db/auction-page-index.sql,classpath:db/outbox-dispatch-index.sql
+      schema-locations: classpath:db/schema.sql,classpath:db/auction-page-index.sql,classpath:db/outbox-dispatch-index.sql,classpath:db/user-list-indexes.sql
 server:
   port: ${PORT:8080}
 management:

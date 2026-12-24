@@ -24,6 +24,13 @@ public class TradeController {
         return trades.myTrades(userId);
     }
 
+    @GetMapping("/me/trades/page")
+    public TradeService.TradePage myTradesPage(@RequestHeader("X-User-Id") long userId,
+                                             @RequestParam(defaultValue = "24") int limit,
+                                             @RequestParam(required = false) Long cursor) {
+        return trades.myTradesPage(userId, limit, cursor);
+    }
+
     @GetMapping("/me/wallet")
     public TradeService.WalletView wallet(@RequestHeader("X-User-Id") long userId) {
         return trades.wallet(userId);

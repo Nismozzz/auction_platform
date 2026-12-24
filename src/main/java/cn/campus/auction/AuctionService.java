@@ -103,11 +103,6 @@ public class AuctionService {
             sql.append(" AND status=?");
             args.add(status);
         }
-        if (participant != null) {
-            sql.append(" AND (seller_id=? OR leader_user_id=?)");
-            args.add(participant);
-            args.add(participant);
-        }
         if (query != null && !query.isBlank()) {
             sql.append(" AND LOCATE(LOWER(?),LOWER(CONCAT(title,' ',description)))>0");
             args.add(query.strip());
@@ -120,7 +115,24 @@ public class AuctionService {
             args.add(endAt);
             args.add(after.auctionId());
         }
-        sql.append(" ORDER BY end_at,auction_id LIMIT ?");
+        String pageOrder = " ORDER BY end_at,auction_id LIMIT ?";
+        if (participant == null) {
+            sql.append(pageOrder);
+        } else {
+            String common = sql.toString();
+            sql = new StringBuilder("SELECT * FROM ((")
+                    .append(common).append(" AND seller_id=?").append(pageOrder)
+                    .append(") UNION ALL (")
+                    .append(common).append(" AND leader_user_id=? AND seller_id<>?").append(pageOrder)
+                    .append(")) AS participant_page").append(pageOrder);
+            var branchArgs = new ArrayList<>(args);
+            args.add(participant);
+            args.add(limit + 1);
+            args.addAll(branchArgs);
+            args.add(participant);
+            args.add(participant);
+            args.add(limit + 1);
+        }
         args.add(limit + 1);
         List<AuctionCard> rows = jdbc.query(sql.toString(), (rs, row) -> new AuctionCard(
                 rs.getLong("auction_id"), rs.getLong("campus_id"), rs.getString("title"), rs.getString("summary"),

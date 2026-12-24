@@ -82,8 +82,33 @@ public class TradeService {
     }
 
     public List<TradeView> myTrades(long userId) {
-        return jdbc.query("SELECT * FROM trade_order WHERE buyer_id=? OR seller_id=? ORDER BY trade_id DESC",
-                (rs, row) -> map(rs), userId, userId);
+        return jdbc.query("""
+                SELECT * FROM trade_order WHERE buyer_id=?
+                UNION ALL
+                SELECT * FROM trade_order WHERE seller_id=? AND buyer_id<>?
+                ORDER BY trade_id DESC
+                """, (rs, row) -> map(rs), userId, userId, userId);
+    }
+
+    public TradePage myTradesPage(long userId, int limit, Long before) {
+        if (limit < 1 || limit > 100 || (before != null && before < 1)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid trade page size or cursor");
+        }
+        String cursorFilter = before == null ? "" : " AND trade_id<?";
+        String sql = """
+                SELECT * FROM (
+                    (SELECT * FROM trade_order WHERE buyer_id=?%s ORDER BY trade_id DESC LIMIT ?)
+                    UNION ALL
+                    (SELECT * FROM trade_order WHERE seller_id=? AND buyer_id<>?%s ORDER BY trade_id DESC LIMIT ?)
+                ) AS trade_page ORDER BY trade_id DESC LIMIT ?
+                """.formatted(cursorFilter, cursorFilter);
+        int fetch = limit + 1;
+        Object[] args = before == null
+                ? new Object[]{userId, fetch, userId, userId, fetch, fetch}
+                : new Object[]{userId, before, fetch, userId, userId, before, fetch, fetch};
+        List<TradeView> rows = jdbc.query(sql, (rs, row) -> map(rs), args);
+        if (rows.size() <= limit) return new TradePage(rows, null);
+        return new TradePage(rows.subList(0, limit), rows.get(limit - 1).tradeId());
     }
 
     public WalletView wallet(long userId) {
@@ -130,5 +155,6 @@ public class TradeService {
     public record TradeView(long tradeId, long auctionId, long buyerId, long sellerId, long amountCents,
                             String status, java.time.Instant paymentDeadline, boolean buyerConfirmed,
                             boolean sellerConfirmed, long version) {}
+    public record TradePage(List<TradeView> items, Long nextCursor) {}
     public record WalletView(long userId, long availableCents, long frozenCents, long version) {}
 }

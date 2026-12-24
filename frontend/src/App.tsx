@@ -93,7 +93,7 @@ function App() {
         {page.name === 'square' && <SquarePage userId={userId} />}
         {page.name === 'detail' && page.auctionId !== undefined && <DetailPage key={page.auctionId} auctionId={page.auctionId} userId={userId} notify={notify} />}
         {page.name === 'publish' && <PublishPage userId={userId} notify={notify} />}
-        {page.name === 'mine' && <MinePage userId={userId} notify={notify} />}
+        {page.name === 'mine' && <MinePage key={userId} userId={userId} notify={notify} />}
         {page.name === 'wallet' && <WalletPage userId={userId} />}
         <footer className="footer"><span>竞拍集 · 校园闲置物品限时竞拍</span><span>模拟交易环境</span></footer>
       </main>
@@ -270,13 +270,29 @@ function MinePage({ userId, notify }: { userId: number; notify: (message: string
   const [trades, setTrades] = useState<Trade[]>([]);
   const [error, setError] = useState('');
   const [busyTrade, setBusyTrade] = useState<number | null>(null);
-  const loadTrades = useCallback(async () => {
+  const [tradeCursor, setTradeCursor] = useState<number | null>(null);
+  const [tradesLoading, setTradesLoading] = useState(true);
+  const tradeRequest = useRef(0);
+  const loadTrades = useCallback(async (after: number | null = null) => {
+    const requestId = ++tradeRequest.current;
+    setTradesLoading(true);
     setError('');
-    try { setTrades(await api.trades()); }
-    catch (reason) { setError((reason as Error).message); }
-  }, [userId]);
+    try {
+      const page = await api.trades(after);
+      if (tradeRequest.current !== requestId) return;
+      setTrades(previous => after === null ? page.items : [...previous, ...page.items]);
+      setTradeCursor(page.nextCursor);
+    } catch (reason) {
+      if (tradeRequest.current === requestId) setError((reason as Error).message);
+    } finally {
+      if (tradeRequest.current === requestId) setTradesLoading(false);
+    }
+  }, []);
   const load = async () => { await Promise.all([loadAuctions(), loadTrades()]); };
-  useEffect(() => { void loadTrades(); }, [loadTrades]);
+  useEffect(() => {
+    void loadTrades();
+    return () => { ++tradeRequest.current; };
+  }, [loadTrades]);
   const action = async (trade: Trade, operation: 'pay' | 'confirm') => {
     setBusyTrade(trade.tradeId); setError('');
     try { if (operation === 'pay') await api.pay(trade.tradeId); else await api.confirmHandoff(trade.tradeId); notify(operation === 'pay' ? '模拟支付成功，金额已冻结' : '交接确认已提交'); await load(); }
@@ -285,7 +301,7 @@ function MinePage({ userId, notify }: { userId: number; notify: (message: string
   };
   const hasContent = auctions.length > 0 || trades.length > 0;
   return <div className="page"><PageHeading eyebrow="YOUR CAMPUS ACTIVITY" title="我的竞拍与交易" subtitle="追踪自己发布、领先和完成中的校园交易。" action={<button className="button button-light" onClick={() => void load()}>↻ 刷新</button>} />{(error || auctionError) && <ErrorBanner message={error || auctionError} />}
-    {!hasContent && !error && !auctionError && !loading ? <EmptyState title="还没有竞拍记录" detail="发布一件闲置，或去广场参与竞拍。" action={<a className="button button-primary" href="#/square">前往竞拍广场</a>} /> : <><section className="mine-section"><div className="section-heading compact-heading"><div><span className="eyebrow">AUCTIONS</span><h2>我的竞拍</h2></div><span className="record-count">{auctions.length} 件</span></div>{auctions.length ? <div className="card-grid">{auctions.map((auction, index) => <AuctionCard key={auction.auctionId} auction={auction} index={index} />)}</div> : <div className="inline-empty">还没有发布或领先的竞拍。</div>}{cursor && <button className="button button-light" disabled={loading} onClick={() => void loadAuctions(cursor)}>加载更多</button>}</section><section className="mine-section"><div className="section-heading compact-heading"><div><span className="eyebrow">TRADES</span><h2>交易进度</h2></div><span className="record-count">{trades.length} 笔</span></div>{trades.length ? <div className="trade-list">{trades.map((trade) => <article key={trade.tradeId} className="trade-row"><div className="trade-id"><span>TRADE NO. {trade.tradeId}</span><a href={`#/auction/${trade.auctionId}`}>竞拍 #{trade.auctionId}</a></div><div className="trade-amount"><small>成交金额</small><strong>{yuan(trade.amountCents)}</strong></div><div className="trade-progress"><StatusPill status={trade.status} trade /><small>{trade.status === 'AWAITING_PAYMENT' ? `支付截止 ${formatDate(trade.paymentDeadline)}` : `买家${trade.buyerConfirmed ? '已' : '待'}确认 · 卖家${trade.sellerConfirmed ? '已' : '待'}确认`}</small></div><div className="trade-action">{trade.status === 'AWAITING_PAYMENT' && trade.buyerId === userId && <button className="button button-primary" disabled={busyTrade === trade.tradeId} onClick={() => void action(trade, 'pay')}>{busyTrade === trade.tradeId ? '处理中…' : '模拟支付'}</button>}{trade.status === 'PAID_AWAITING_HANDOFF' && <button className="button button-primary" disabled={busyTrade === trade.tradeId} onClick={() => void action(trade, 'confirm')}>{busyTrade === trade.tradeId ? '提交中…' : '确认线下交接'}</button>}{trade.status === 'COMPLETED' && <span className="complete-label">✓ 已完成</span>}</div></article>)}</div> : <div className="inline-empty">竞拍结束并产生买家后，交易会显示在这里。</div>}</section></>}
+    {!hasContent && !error && !auctionError && !loading && !tradesLoading ? <EmptyState title="还没有竞拍记录" detail="发布一件闲置，或去广场参与竞拍。" action={<a className="button button-primary" href="#/square">前往竞拍广场</a>} /> : <><section className="mine-section"><div className="section-heading compact-heading"><div><span className="eyebrow">AUCTIONS</span><h2>我的竞拍</h2></div><span className="record-count">{auctions.length} 件</span></div>{auctions.length ? <div className="card-grid">{auctions.map((auction, index) => <AuctionCard key={auction.auctionId} auction={auction} index={index} />)}</div> : <div className="inline-empty">还没有发布或领先的竞拍。</div>}{cursor && <button className="button button-light" disabled={loading} onClick={() => void loadAuctions(cursor)}>加载更多</button>}</section><section className="mine-section"><div className="section-heading compact-heading"><div><span className="eyebrow">TRADES</span><h2>交易进度</h2></div><span className="record-count">{trades.length} 笔</span></div>{trades.length ? <div className="trade-list">{trades.map((trade) => <article key={trade.tradeId} className="trade-row"><div className="trade-id"><span>TRADE NO. {trade.tradeId}</span><a href={`#/auction/${trade.auctionId}`}>竞拍 #{trade.auctionId}</a></div><div className="trade-amount"><small>成交金额</small><strong>{yuan(trade.amountCents)}</strong></div><div className="trade-progress"><StatusPill status={trade.status} trade /><small>{trade.status === 'AWAITING_PAYMENT' ? `支付截止 ${formatDate(trade.paymentDeadline)}` : `买家${trade.buyerConfirmed ? '已' : '待'}确认 · 卖家${trade.sellerConfirmed ? '已' : '待'}确认`}</small></div><div className="trade-action">{trade.status === 'AWAITING_PAYMENT' && trade.buyerId === userId && <button className="button button-primary" disabled={busyTrade === trade.tradeId} onClick={() => void action(trade, 'pay')}>{busyTrade === trade.tradeId ? '处理中…' : '模拟支付'}</button>}{trade.status === 'PAID_AWAITING_HANDOFF' && <button className="button button-primary" disabled={busyTrade === trade.tradeId} onClick={() => void action(trade, 'confirm')}>{busyTrade === trade.tradeId ? '提交中…' : '确认线下交接'}</button>}{trade.status === 'COMPLETED' && <span className="complete-label">✓ 已完成</span>}</div></article>)}</div> : <div className="inline-empty">竞拍结束并产生买家后，交易会显示在这里。</div>}{tradeCursor !== null && <button className="button button-light" disabled={tradesLoading} onClick={() => void loadTrades(tradeCursor)}>加载更多交易</button>}</section></>}
   </div>;
 }
 

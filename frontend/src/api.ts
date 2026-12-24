@@ -121,7 +121,10 @@ export const api = {
   }) => request<Auction>('/api/auctions', 'POST', body),
   bid: (id: number, requestId: string, body: { amountCents: number; expectedVersion: number }) =>
     request<BidResult>(`/api/auctions/${id}/bids`, 'POST', body, { 'X-Request-Id': requestId }),
-  trades: () => request<Trade[]>('/api/me/trades'),
+  trades: (cursor: number | null = null) =>
+    request<{ items: Trade[]; nextCursor: number | null }>(
+      cursor === null ? '/api/me/trades/page' : `/api/me/trades/page?cursor=${cursor}`,
+    ),
   wallet: () => request<Wallet>('/api/me/wallet'),
   pay: (tradeId: number) => request<Trade>(`/api/trades/${tradeId}/pay`, 'POST'),
   confirmHandoff: (tradeId: number) => request<Trade>(`/api/trades/${tradeId}/handoff/confirm`, 'POST'),
